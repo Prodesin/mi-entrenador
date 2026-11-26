@@ -198,6 +198,13 @@ export function LinksPanel() {
         </span>
         <i aria-hidden="true">›</i>
       </a>
+      <a className="link-row" href="https://prodesin.github.io/mi-plato/" target="_blank" rel="noopener">
+        <span>
+          <b>Mi plato</b>
+          <small>Dime qué comes y te lo corrijo</small>
+        </span>
+        <i aria-hidden="true">›</i>
+      </a>
     </Block>
   );
 }
