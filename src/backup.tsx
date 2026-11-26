@@ -191,6 +191,13 @@ export function LinksPanel() {
         </span>
         <i aria-hidden="true">›</i>
       </a>
+      <a className="link-row" href="https://prodesin.github.io/mi-salud/" target="_blank" rel="noopener">
+        <span>
+          <b>Mi salud</b>
+          <small>Panel diario: tensión, peso, glucosa y medicación</small>
+        </span>
+        <i aria-hidden="true">›</i>
+      </a>
     </Block>
   );
 }
