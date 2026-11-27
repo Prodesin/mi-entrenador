@@ -2,7 +2,7 @@
  * - App shell: precache + cache-first. Para publicar una versión nueva, sube CACHE_VERSION.
  * - Animaciones (assets/*.webp, ≈9 MB): caché en tiempo de ejecución, se guardan al verlas por primera vez.
  *   Esa caché (MEDIA_CACHE) no depende de la versión, así no se vuelven a descargar en cada actualización. */
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const PREFIX = 'mi-entrenador-';
 const SHELL_CACHE = `${PREFIX}shell-${CACHE_VERSION}`;
 const MEDIA_CACHE = `${PREFIX}media`;

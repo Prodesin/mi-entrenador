@@ -114,11 +114,11 @@ export function Button({
 }: {
   label: string;
   onClick?: () => void;
-  variant?: "primary" | "default";
+  variant?: "primary" | "default" | "soft";
   disabled?: boolean;
 }) {
   return (
-    <button type="button" class={`k-btn${variant === "primary" ? " k-btn--primary" : ""}`} onClick={onClick} disabled={disabled}>
+    <button type="button" class={`k-btn${variant === "primary" ? " k-btn--primary" : variant === "soft" ? " k-btn--soft" : ""}`} onClick={onClick} disabled={disabled}>
       {label}
     </button>
   );
@@ -478,6 +478,8 @@ export function ConfirmDialog({
   body,
   confirmLabel,
   danger,
+  secondaryLabel,
+  onSecondary,
   onConfirm,
   onCancel,
 }: {
@@ -486,6 +488,9 @@ export function ConfirmDialog({
   body: ReactNode;
   confirmLabel: string;
   danger?: boolean;
+  /** Tercera opción opcional (entre «Cancelar» y la acción principal). */
+  secondaryLabel?: string;
+  onSecondary?: () => void;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -506,6 +511,11 @@ export function ConfirmDialog({
         <button type="button" class="k-btn" onClick={onCancel}>
           Cancelar
         </button>
+        {secondaryLabel ? (
+          <button type="button" class="k-btn" onClick={onSecondary}>
+            {secondaryLabel}
+          </button>
+        ) : null}
         <button type="button" class={`k-btn ${danger ? "k-btn--danger" : "k-btn--primary"}`} onClick={onConfirm}>
           {confirmLabel}
         </button>

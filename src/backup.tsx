@@ -16,12 +16,17 @@ const arr = (check: (x: Record<string, unknown>) => boolean) => (v: unknown) =>
 const isItem = (x: Record<string, unknown>) =>
   isStr(x.name) && isStr(x.amount) && isNum(x.kcal) && isNum(x.p) && isNum(x.c) && isNum(x.f);
 
+const isDone = (v: unknown) =>
+  Array.isArray(v) && v.length <= 40 && v.every((e) => isObj(e) && isStr(e.id) && (e.base === undefined || isStr(e.base)));
+/** { clave: texto } con pocas claves (sustituciones permanentes). */
+const isStrMap = (v: unknown) => isObj(v) && Object.keys(v).length <= 100 && Object.values(v).every(isStr);
+
 /** Validadores por clave. Las claves desconocidas se ignoran. */
 const VALIDATORS: Record<string, (v: unknown) => boolean> = {
   "day-logs": arr(
     (x) =>
       isDate(x.date) && isNum(x.walkMin) && typeof x.strength === "boolean" && isStr(x.glucoseBefore) && isStr(x.glucoseAfter) &&
-      optNum(x.walkKm) && optNum(x.kcalActive) && optNum(x.kcalTotal) && optNum(x.elevM) && optNum(x.hrAvg) && (x.pace === undefined || isStr(x.pace)),
+      (x.exercises === undefined || isDone(x.exercises)) && optNum(x.walkKm) && optNum(x.kcalActive) && optNum(x.kcalTotal) && optNum(x.elevM) && optNum(x.hrAvg) && (x.pace === undefined || isStr(x.pace)),
   ),
   "weight-logs": arr((x) => isDate(x.date) && isNum(x.kg) && x.kg > 20 && x.kg < 400),
   "cal-logs": arr((x) => isStr(x.id) && isDate(x.date) && isStr(x.meal) && MEAL_IDS.includes(x.meal) && isItem(x)),
@@ -30,6 +35,8 @@ const VALIDATORS: Record<string, (v: unknown) => boolean> = {
   "cal-custom": arr((x) => isStr(x.id) && isStr(x.name) && isNum(x.kcal) && isNum(x.p) && isNum(x.c)),
   "cal-favs": arr((x) => isStr(x.id) && isStr(x.name) && Array.isArray(x.items) && x.items.every((i) => isObj(i) && isItem(i))),
   "plan-inicio": isDate,
+  "sustituciones-plan": isStrMap,
+  "sustituciones-dia": (v) => isObj(v) && Object.keys(v).length <= 5000 && Object.values(v).every(isStrMap),
   "borrados-registros": (v) => Array.isArray(v) && v.every(isDate),
   "borrados-pesos": (v) => Array.isArray(v) && v.every(isDate),
 };

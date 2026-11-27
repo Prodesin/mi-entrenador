@@ -1,6 +1,6 @@
 # Mi entrenador
 
-PWA estática e instalable: plan de fuerza de 12 semanas, caminata diaria, nutrición, contador de calorías, escáner de productos, registro de actividad y peso. Port fiel de la página «Entrenador personal» (canvas) de Jorge.
+PWA estática e instalable: plan de fuerza de 12 semanas (mancuernas de 5 kg y banco), caminata diaria, nutrición, contador de calorías, escáner de productos, registro de actividad y peso. Port fiel de la página «Entrenador personal» (canvas) de Jorge.
 
 - Publicación: <https://prodesin.github.io/mi-entrenador/>
 - Apps hermanas: [Mi menú](https://prodesin.github.io/mi-menu/) · [Mi tensión](https://prodesin.github.io/mi-tension/)
@@ -8,7 +8,7 @@ PWA estática e instalable: plan de fuerza de 12 semanas, caminata diaria, nutri
 ## Qué hace
 
 - **Hoy**: saludo, entreno del día, anillos (calorías, proteína, movimiento), accesos rápidos, agua, hábitos, peso y consejo.
-- **Entreno**: plan semanal de 12 semanas con 6 fases, plan del día con sesión completa o exprés y **temporizador/cuenta atrás** con animación de cada ejercicio, progresión y normas de seguridad. **Guía de ejercicios** con 11 animaciones.
+- **Entreno**: plan semanal de 12 semanas con 6 fases, plan del día con sesión completa o exprés, botón **«Cambiar»** para sustituir ejercicios por alternativas equivalentes (mancuernas de 5 kg, banco o peso corporal) para hoy o de forma permanente, y **temporizador/cuenta atrás** con animación de cada ejercicio, progresión y normas de seguridad. **Guía de ejercicios** con 11 animaciones y cartelas para alternativas.
 - **Comida**: contador de calorías (base de alimentos, añadir comida, comidas del día, favoritas, alimentos propios, agua, últimos 7 días, cómo se calcula), **escáner/buscador de productos** con nota, Nutri-Score, NOVA y aditivos, y «Qué comer hoy» (método de la mano, plato, tomas, hábitos, meta de peso, qué limitar).
 - **Progreso**: metas semanales, racha, registro diario (caminata, fuerza, glucosa, datos del reloj) y peso con gráfica e IMC.
 - **Más**: rutina libre de 10 min, estiramientos, copia de seguridad, enlaces y avisos.

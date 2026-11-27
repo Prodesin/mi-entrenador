@@ -1,6 +1,7 @@
 import {
   Button,
   Callout,
+  ConfirmDialog,
   Grid,
   Image,
   Input,
@@ -15,6 +16,7 @@ import {
   Text,
   Toast,
   Toggle,
+  toast,
   type ReactNode,
   useEffect,
   useGrokTheme,
@@ -33,6 +35,8 @@ type DayLog = {
   strength: boolean;
   glucoseBefore: string;
   glucoseAfter: string;
+  /** Ejercicios de fuerza realmente hechos ese día (con sustituciones). Opcional: los registros antiguos no lo tienen. */
+  exercises?: DoneExercise[];
   walkKm?: number;
   kcalActive?: number;
   kcalTotal?: number;
@@ -40,6 +44,8 @@ type DayLog = {
   pace?: string;
   hrAvg?: number;
 };
+
+type DoneExercise = { id: string; base?: string };
 
 function fmtKm(n: number): string {
   return n.toFixed(2).replace(".", ",");
@@ -82,7 +88,28 @@ type ExerciseId =
   | "hip-thrust"
   | "curl"
   | "press-militar"
-  | "plancha";
+  | "plancha"
+  | "press-suelo"
+  | "flexiones-inclinadas"
+  | "aperturas-suelo"
+  | "aperturas-inclinadas"
+  | "remo-dos-manos"
+  | "remo-pecho-apoyado"
+  | "extension-triceps"
+  | "patada-triceps"
+  | "goblet"
+  | "zancada-estatica"
+  | "sentadilla-bulgara"
+  | "zancada-atras"
+  | "puente-gluteos"
+  | "puente-una-pierna"
+  | "curl-martillo"
+  | "curl-concentrado"
+  | "press-arnold"
+  | "elevaciones-laterales"
+  | "plancha-suelo"
+  | "plancha-lateral"
+  | "bird-dog";
 
 type BenchExercise = {
   id: ExerciseId;
@@ -164,11 +191,11 @@ const PESOS: WeightEntry[] = [
   { date: "2026-11-17", kg: 93.3 },
 ];
 
-const EXERCISES: BenchExercise[] = [
+const BASE_EXERCISES: BenchExercise[] = [
   {
     id: "press-banca",
     title: "Press de banca con mancuernas",
-    equipment: "Banco plano y mancuernas de 3 kg",
+    equipment: "Banco plano y mancuernas de 5 kg",
     muscles: "Pecho, hombros y tríceps",
     reps: "8 a 10 repeticiones lentas, o 40 s con buena forma",
     start:
@@ -182,13 +209,13 @@ const EXERCISES: BenchExercise[] = [
     mistakes: [
       "Arquear la espalda en exceso o levantar los pies.",
       "Bajar las mancuernas hacia la cara o rebotar en el pecho.",
-      "Subir muy rápido y perder el control con 3 kg.",
+      "Subir muy rápido y perder el control con 5 kg.",
     ],
   },
   {
     id: "press-inclinado",
     title: "Press inclinado con mancuernas",
-    equipment: "Banco inclinado (30–45°) y mancuernas de 3 kg",
+    equipment: "Banco inclinado (30–45°) y mancuernas de 5 kg",
     muscles: "Pecho superior y hombros",
     reps: "8 a 10 repeticiones lentas, o 40 s",
     start:
@@ -208,7 +235,7 @@ const EXERCISES: BenchExercise[] = [
   {
     id: "remo",
     title: "Remo a una mano en el banco",
-    equipment: "Banco plano y una mancuerna de 3 kg",
+    equipment: "Banco plano y una mancuerna de 5 kg",
     muscles: "Espalda, hombro posterior y brazo",
     reps: "8 a 10 por lado, o 20 s a cada lado",
     start:
@@ -228,7 +255,7 @@ const EXERCISES: BenchExercise[] = [
   {
     id: "aperturas",
     title: "Aperturas (flyes) con mancuernas",
-    equipment: "Banco plano y mancuernas de 3 kg",
+    equipment: "Banco plano y mancuernas de 5 kg",
     muscles: "Pecho",
     reps: "8 a 10 repeticiones muy controladas, o 40 s",
     start:
@@ -268,7 +295,7 @@ const EXERCISES: BenchExercise[] = [
   {
     id: "sentadilla",
     title: "Sentadilla al banco (box squat)",
-    equipment: "Banco y, si quieres, mancuernas de 3 kg",
+    equipment: "Banco y, si quieres, mancuernas de 5 kg",
     muscles: "Piernas y glúteos",
     reps: "8 a 10 repeticiones, o 40 s",
     start:
@@ -288,7 +315,7 @@ const EXERCISES: BenchExercise[] = [
   {
     id: "step-up",
     title: "Step-up al banco",
-    equipment: "Banco estable y, si quieres, mancuernas de 3 kg",
+    equipment: "Banco estable y, si quieres, mancuernas de 5 kg",
     muscles: "Piernas y glúteos",
     reps: "6 a 8 por pierna, o 20 s a cada lado",
     start:
@@ -308,7 +335,7 @@ const EXERCISES: BenchExercise[] = [
   {
     id: "hip-thrust",
     title: "Hip thrust en el banco",
-    equipment: "Banco. La mancuerna de 3 kg es opcional, sobre las caderas",
+    equipment: "Banco. La mancuerna de 5 kg es opcional, sobre las caderas",
     muscles: "Glúteos e isquiotibiales",
     reps: "8 a 12 repeticiones, o 40 s",
     start:
@@ -328,7 +355,7 @@ const EXERCISES: BenchExercise[] = [
   {
     id: "curl",
     title: "Curl de bíceps sentado",
-    equipment: "Banco y mancuernas de 3 kg",
+    equipment: "Banco y mancuernas de 5 kg",
     muscles: "Bíceps",
     reps: "8 a 12 repeticiones, o 40 s",
     start:
@@ -348,7 +375,7 @@ const EXERCISES: BenchExercise[] = [
   {
     id: "press-militar",
     title: "Press militar sentado",
-    equipment: "Banco y mancuernas de 3 kg",
+    equipment: "Banco y mancuernas de 5 kg",
     muscles: "Hombros y tríceps",
     reps: "8 a 10 repeticiones, o 40 s",
     start:
@@ -386,6 +413,448 @@ const EXERCISES: BenchExercise[] = [
     ],
   },
 ];
+
+/* Alternativas: mismo músculo y mismo tipo de movimiento que el ejercicio del plan, con el material de Jorge
+ * (mancuernas de 5 kg, banco o peso corporal). Aún no tienen animación propia: se muestra una cartela. */
+const EXTRA_EXERCISES: BenchExercise[] = [
+  {
+    id: "press-suelo",
+    title: "Press en el suelo con mancuernas",
+    equipment: "Mancuernas de 5 kg y el suelo (sin banco)",
+    muscles: "Pecho, hombros y tríceps",
+    reps: "8 a 10 repeticiones lentas, o 40 s con buena forma",
+    start:
+      "Túmbate en el suelo boca arriba, rodillas flexionadas y pies apoyados. Mancuernas sobre el pecho, codos doblados y apoyados en el suelo.",
+    steps: [
+      "Empuja las mancuernas hacia el techo hasta casi estirar los brazos.",
+      "Baja despacio, en 2 o 3 segundos, hasta que los codos rocen el suelo, sin dejarlos caer.",
+      "Las muñecas se quedan firmes, en línea con el antebrazo.",
+    ],
+    breath: "Expulsa el aire al subir y tómalo al bajar.",
+    mistakes: [
+      "Rebotar con los codos en el suelo.",
+      "Arquear la espalda o despegar los pies.",
+      "Abrir demasiado los codos, en cruz.",
+    ],
+  },
+  {
+    id: "flexiones-inclinadas",
+    title: "Flexiones con las manos en el banco",
+    equipment: "Solo banco, con tu peso corporal",
+    muscles: "Pecho, hombros y tríceps",
+    reps: "6 a 10 repeticiones, o 30 s sin perder la línea",
+    start:
+      "Apoya las manos en el borde del banco, algo más anchas que los hombros. Estira las piernas atrás, de puntillas. Cuerpo recto de la cabeza a los talones. El banco tiene que estar firme.",
+    steps: [
+      "Baja el pecho hacia el banco doblando los codos, a unos 45° del cuerpo.",
+      "Empuja con las palmas hasta estirar los brazos, sin bloquear los codos de golpe.",
+      "Aprieta abdomen y glúteos para que la cadera no se hunda.",
+    ],
+    breath: "Toma aire al bajar y expúlsalo al subir.",
+    mistakes: [
+      "Dejar caer la cadera o subir el culo.",
+      "Abrir los codos en cruz.",
+      "Hacer medio recorrido y encoger el cuello.",
+    ],
+  },
+  {
+    id: "aperturas-suelo",
+    title: "Aperturas en el suelo",
+    equipment: "Mancuernas de 5 kg y el suelo (sin banco)",
+    muscles: "Pecho",
+    reps: "8 a 10 repeticiones muy controladas, o 40 s",
+    start:
+      "Túmbate en el suelo boca arriba, rodillas flexionadas y pies apoyados. Brazos casi estirados sobre el pecho, con una flexión suave de codos. Palmas mirándose.",
+    steps: [
+      "Abre los brazos en arco hasta que los codos rocen el suelo.",
+      "Cierra el arco y junta las mancuernas arriba, sin chocarlas.",
+      "Los codos se mantienen ligeramente flexionados todo el tiempo.",
+    ],
+    breath: "Toma aire al abrir y expúlsalo al cerrar.",
+    mistakes: [
+      "Estirar los codos del todo.",
+      "Dejar caer los brazos contra el suelo.",
+      "Doblar y estirar los brazos como en un press.",
+    ],
+  },
+  {
+    id: "aperturas-inclinadas",
+    title: "Aperturas en banco inclinado",
+    equipment: "Banco inclinado (30–45°) y mancuernas de 5 kg",
+    muscles: "Pecho superior",
+    reps: "8 a 10 repeticiones muy controladas, o 40 s",
+    start:
+      "Inclina el respaldo unos 30 grados. Espalda apoyada y pies en el suelo. Brazos casi estirados sobre el pecho, con una flexión suave de codos. Palmas mirándose.",
+    steps: [
+      "Abre los brazos en arco hasta notar el pecho, sin pasar la línea del banco.",
+      "Cierra el arco y junta las mancuernas arriba, sin chocarlas.",
+      "Los codos se mantienen ligeramente flexionados todo el tiempo.",
+    ],
+    breath: "Toma aire al abrir y expúlsalo al cerrar.",
+    mistakes: [
+      "Inclinar el banco demasiado y cargar el hombro.",
+      "Estirar los codos del todo.",
+      "Bajar rápido y sin control.",
+    ],
+  },
+  {
+    id: "remo-dos-manos",
+    title: "Remo con las dos mancuernas",
+    equipment: "Mancuernas de 5 kg (el banco no hace falta)",
+    muscles: "Espalda, hombro posterior y brazo",
+    reps: "8 a 10 repeticiones, o 40 s",
+    start:
+      "De pie, pies a la anchura de las caderas y rodillas algo flexionadas. Inclina el tronco hacia delante con la espalda recta. Mancuernas colgando bajo los hombros.",
+    steps: [
+      "Lleva los codos hacia las caderas, pegados al cuerpo, y aprieta los omóplatos.",
+      "Baja las mancuernas despacio hasta estirar los brazos, sin redondear la espalda.",
+      "El tronco se queda quieto durante toda la serie.",
+    ],
+    breath: "Expulsa el aire al tirar y tómalo al bajar.",
+    mistakes: [
+      "Redondear la espalda o encoger el cuello.",
+      "Impulsarte con el tronco.",
+      "Abrir los codos lejos del cuerpo.",
+    ],
+  },
+  {
+    id: "remo-pecho-apoyado",
+    title: "Remo con el pecho apoyado en el banco",
+    equipment: "Banco inclinado (30–45°) y mancuernas de 5 kg",
+    muscles: "Espalda y hombro posterior",
+    reps: "8 a 10 repeticiones, o 40 s",
+    start:
+      "Ajusta el banco a unos 30-45 grados y apoya el pecho en el respaldo, con la cabeza por encima del borde. Pies firmes en el suelo. Mancuernas colgando bajo los hombros.",
+    steps: [
+      "Tira de las mancuernas hacia las caderas, con los codos pegados al cuerpo.",
+      "Aprieta los omóplatos arriba y baja despacio hasta estirar los brazos.",
+      "El pecho no se despega del respaldo.",
+    ],
+    breath: "Expulsa el aire al tirar y tómalo al bajar.",
+    mistakes: [
+      "Despegar el pecho del respaldo.",
+      "Encoger los hombros hacia las orejas.",
+      "Tirar con impulso en vez de con la espalda.",
+    ],
+  },
+  {
+    id: "extension-triceps",
+    title: "Extensión de tríceps por encima de la cabeza",
+    equipment: "Una mancuerna de 5 kg y banco (o de pie)",
+    muscles: "Tríceps",
+    reps: "8 a 12 repeticiones, o 40 s",
+    start:
+      "Siéntate erguido en el banco, o ponte de pie. Sujeta una mancuerna con las dos manos por un extremo y súbela sobre la cabeza, con los brazos casi estirados.",
+    steps: [
+      "Dobla los codos y baja la mancuerna por detrás de la cabeza, sin mover los brazos.",
+      "Estira los codos para volver arriba, sin bloquearlos de golpe.",
+      "Los codos apuntan al techo, sin abrirse a los lados.",
+    ],
+    breath: "Toma aire al bajar y expúlsalo al subir.",
+    mistakes: [
+      "Abrir los codos hacia fuera.",
+      "Arquear la lumbar para ayudarte.",
+      "Bajar tan rápido que la mancuerna tire de los hombros.",
+    ],
+  },
+  {
+    id: "patada-triceps",
+    title: "Patada de tríceps con apoyo en el banco",
+    equipment: "Banco y una mancuerna de 5 kg",
+    muscles: "Tríceps",
+    reps: "8 a 12 por lado, o 20 s a cada lado",
+    start:
+      "Apoya una rodilla y la mano del mismo lado en el banco. Espalda casi paralela al suelo. Con la otra mano, sujeta la mancuerna con el codo doblado y pegado al costado.",
+    steps: [
+      "Estira el brazo hacia atrás hasta dejarlo en línea con la espalda.",
+      "Vuelve despacio, sin mover el codo de sitio.",
+      "Cambia de lado a la mitad del tiempo.",
+    ],
+    breath: "Expulsa el aire al estirar y tómalo al volver.",
+    mistakes: [
+      "Balancear el brazo en vez de mover solo el codo.",
+      "Redondear la espalda.",
+      "Dejar caer el codo hacia abajo.",
+    ],
+  },
+  {
+    id: "goblet",
+    title: "Sentadilla goblet con mancuerna",
+    equipment: "Una mancuerna de 5 kg",
+    muscles: "Piernas y glúteos",
+    reps: "8 a 12 repeticiones, o 40 s",
+    start:
+      "Sujeta una mancuerna con las dos manos, pegada al pecho. Pies algo más anchos que las caderas, puntas ligeramente abiertas. Pecho alto, mirada al frente.",
+    steps: [
+      "Empuja las caderas atrás y baja doblando las rodillas, con el pecho alto.",
+      "Baja hasta donde llegues con la espalda recta, sin dolor.",
+      "Sube empujando el suelo con los talones, con las rodillas alineadas con las puntas de los pies.",
+    ],
+    breath: "Toma aire al bajar y expúlsalo al subir.",
+    mistakes: [
+      "Dejar que las rodillas se vayan hacia dentro.",
+      "Levantar los talones o encorvar la espalda.",
+      "Dejar que la mancuerna se separe del pecho.",
+    ],
+  },
+  {
+    id: "zancada-estatica",
+    title: "Sentadilla split (zancada estática)",
+    equipment: "Peso corporal. Mancuernas de 5 kg si quieres",
+    muscles: "Piernas y glúteos",
+    reps: "6 a 8 por pierna, o 20 s a cada lado",
+    start:
+      "Da un paso largo hacia delante y deja el pie de atrás con el talón levantado. Pies a la anchura de las caderas, no en una cuerda floja. Tronco erguido. Apóyate en el banco si te falta equilibrio.",
+    steps: [
+      "Baja en vertical, doblando las dos rodillas, hasta que la de atrás casi roce el suelo.",
+      "Sube empujando con el pie de delante, sin mover los pies de sitio.",
+      "Cambia de pierna a la mitad del tiempo.",
+    ],
+    breath: "Toma aire al bajar y expúlsalo al subir.",
+    mistakes: [
+      "Dar un paso demasiado corto y cargar la rodilla.",
+      "Inclinar el tronco hacia delante.",
+      "Dejar que la rodilla de delante se vaya hacia dentro.",
+    ],
+  },
+  {
+    id: "sentadilla-bulgara",
+    title: "Sentadilla búlgara con el pie en el banco",
+    equipment: "Banco estable. Mancuernas de 5 kg si quieres",
+    muscles: "Piernas y glúteos",
+    reps: "6 a 8 por pierna, o 20 s a cada lado",
+    start:
+      "De espaldas al banco, a un paso largo. Apoya el empeine del pie de atrás en el banco. El pie de delante firme en el suelo. Tronco erguido. El banco tiene que estar firme, sin ruedas.",
+    steps: [
+      "Baja doblando la pierna de delante, con el tronco erguido.",
+      "Sube empujando el suelo con el pie de delante, sin impulsarte con el de atrás.",
+      "Cambia de pierna a la mitad del tiempo.",
+    ],
+    breath: "Toma aire al bajar y expúlsalo al subir.",
+    mistakes: [
+      "Poner el pie de delante demasiado cerca del banco.",
+      "Dejar que la rodilla de delante se vaya hacia dentro.",
+      "Usar un banco inestable.",
+    ],
+  },
+  {
+    id: "zancada-atras",
+    title: "Zancada hacia atrás",
+    equipment: "Peso corporal. Mancuernas de 5 kg si quieres",
+    muscles: "Piernas y glúteos",
+    reps: "6 a 8 por pierna, o 20 s a cada lado",
+    start:
+      "De pie, pies a la anchura de las caderas, tronco erguido. Apóyate en el banco con una mano si te falta equilibrio.",
+    steps: [
+      "Da un paso largo hacia atrás y baja hasta que la rodilla de atrás casi roce el suelo.",
+      "Sube empujando con el pie de delante y vuelve a la posición de partida.",
+      "Cambia de pierna a la mitad del tiempo.",
+    ],
+    breath: "Toma aire al bajar y expúlsalo al subir.",
+    mistakes: [
+      "Dar un paso corto y cargar la rodilla de delante.",
+      "Inclinar el tronco hacia delante.",
+      "Perder el equilibrio por ir demasiado rápido.",
+    ],
+  },
+  {
+    id: "puente-gluteos",
+    title: "Puente de glúteos en el suelo",
+    equipment: "Peso corporal. Una mancuerna de 5 kg sobre las caderas si quieres",
+    muscles: "Glúteos e isquiotibiales",
+    reps: "10 a 15 repeticiones, o 40 s",
+    start:
+      "Túmbate boca arriba con las rodillas flexionadas y los pies en el suelo, a la anchura de las caderas. Brazos a los lados.",
+    steps: [
+      "Empuja las caderas hacia arriba hasta alinear hombros, cadera y rodillas.",
+      "Aprieta los glúteos arriba un segundo, sin arquear la lumbar.",
+      "Baja con control, sin dejar caer el cuerpo.",
+    ],
+    breath: "Expulsa el aire al subir y tómalo al bajar.",
+    mistakes: [
+      "Empujar con la lumbar en vez de con los glúteos.",
+      "Pies demasiado lejos o demasiado cerca de los glúteos.",
+      "Subir tanto que se arquee la espalda.",
+    ],
+  },
+  {
+    id: "puente-una-pierna",
+    title: "Puente de glúteos a una pierna",
+    equipment: "Solo peso corporal, en el suelo",
+    muscles: "Glúteos e isquiotibiales",
+    reps: "6 a 10 por pierna, o 20 s a cada lado",
+    start:
+      "Túmbate boca arriba con las rodillas flexionadas y los pies en el suelo. Estira una pierna hacia el techo, o déjala doblada y en el aire.",
+    steps: [
+      "Empuja con el pie apoyado hasta subir la cadera, con la pelvis recta.",
+      "Aprieta el glúteo arriba y baja con control.",
+      "Cambia de pierna a la mitad del tiempo.",
+    ],
+    breath: "Expulsa el aire al subir y tómalo al bajar.",
+    mistakes: [
+      "Girar o dejar caer la cadera hacia un lado.",
+      "Empujar con la lumbar.",
+      "Bajar de golpe.",
+    ],
+  },
+  {
+    id: "curl-martillo",
+    title: "Curl martillo sentado",
+    equipment: "Banco y mancuernas de 5 kg",
+    muscles: "Bíceps y antebrazo",
+    reps: "8 a 12 repeticiones, o 40 s",
+    start:
+      "Siéntate en el banco, espalda erguida y pies apoyados. Mancuernas a los lados, con las palmas mirando hacia el cuerpo y los codos pegados al tronco.",
+    steps: [
+      "Sube las mancuernas hacia los hombros, con las palmas hacia dentro y sin mover los codos.",
+      "No balancees la espalda ni los hombros.",
+      "Baja en 2 o 3 segundos hasta estirar casi del todo.",
+    ],
+    breath: "Expulsa el aire al subir y tómalo al bajar.",
+    mistakes: [
+      "Lanzar el tronco hacia atrás para ayudar.",
+      "Girar las muñecas durante el movimiento.",
+      "Subir rápido y dejar caer el peso.",
+    ],
+  },
+  {
+    id: "curl-concentrado",
+    title: "Curl concentrado sentado",
+    equipment: "Banco y una mancuerna de 5 kg",
+    muscles: "Bíceps",
+    reps: "8 a 12 por lado, o 20 s a cada lado",
+    start:
+      "Siéntate en el borde del banco con las piernas abiertas. Apoya el codo en la cara interna del muslo, con la mancuerna colgando entre las piernas.",
+    steps: [
+      "Sube la mancuerna hacia el hombro, con el codo apoyado en el muslo.",
+      "Baja en 2 o 3 segundos hasta estirar casi del todo.",
+      "Cambia de brazo a la mitad del tiempo.",
+    ],
+    breath: "Expulsa el aire al subir y tómalo al bajar.",
+    mistakes: [
+      "Despegar el codo del muslo.",
+      "Encorvar la espalda.",
+      "Subir con impulso en vez de con el bíceps.",
+    ],
+  },
+  {
+    id: "press-arnold",
+    title: "Press Arnold sentado",
+    equipment: "Banco y mancuernas de 5 kg",
+    muscles: "Hombros y tríceps",
+    reps: "8 a 10 repeticiones, o 40 s",
+    start:
+      "Siéntate con la espalda apoyada. Mancuernas delante del pecho, a la altura de la barbilla, con las palmas mirándote y los codos doblados.",
+    steps: [
+      "Sube las mancuernas girando las palmas hacia delante, hasta casi estirar los brazos.",
+      "Baja despacio girando las palmas de nuevo hacia ti.",
+      "No choques las mancuernas arriba ni arquees la lumbar.",
+    ],
+    breath: "Expulsa el aire al empujar y tómalo al bajar.",
+    mistakes: [
+      "Arquear la lumbar para ayudar.",
+      "Girar rápido y perder el control.",
+      "Subir los hombros hacia las orejas.",
+    ],
+  },
+  {
+    id: "elevaciones-laterales",
+    title: "Elevaciones laterales",
+    equipment: "Mancuernas de 5 kg, de pie o sentado en el banco",
+    muscles: "Hombros",
+    reps: "8 a 12 repeticiones, o 40 s",
+    start:
+      "De pie, o sentado en el banco con la espalda erguida. Mancuernas a los lados, codos ligeramente flexionados y palmas hacia el cuerpo.",
+    steps: [
+      "Sube los brazos hacia los lados hasta la altura de los hombros, no más.",
+      "Baja despacio, en 2 o 3 segundos, sin dejar caer las mancuernas.",
+      "Los hombros se quedan lejos de las orejas.",
+    ],
+    breath: "Expulsa el aire al subir y tómalo al bajar.",
+    mistakes: [
+      "Subir las mancuernas por encima de los hombros.",
+      "Balancear el tronco para ayudarte.",
+      "Encoger el cuello.",
+    ],
+  },
+  {
+    id: "plancha-suelo",
+    title: "Plancha en el suelo",
+    equipment: "Solo peso corporal, en el suelo",
+    muscles: "Core, hombros y brazos",
+    reps: "20 a 40 s manteniendo la línea, o el tiempo del temporizador",
+    start:
+      "Apoya antebrazos y puntillas en el suelo, con los codos justo bajo los hombros. El cuerpo forma una línea desde la cabeza hasta los talones.",
+    steps: [
+      "Aprieta abdomen y glúteos para que la cadera no se hunda ni se levante.",
+      "Mira al suelo, con el cuello largo y los hombros lejos de las orejas.",
+      "Respira de forma continua; si te cansas, baja las rodillas un momento y vuelve.",
+    ],
+    breath: "Respira con calma, sin aguantar el aire.",
+    mistakes: [
+      "Dejar caer la cadera o poner el culo muy alto.",
+      "Encoger la cabeza entre los hombros.",
+      "Aguantar la respiración.",
+    ],
+  },
+  {
+    id: "plancha-lateral",
+    title: "Plancha lateral",
+    equipment: "Solo peso corporal, en el suelo",
+    muscles: "Core y oblicuos",
+    reps: "15 a 30 s por lado, o el tiempo del temporizador",
+    start:
+      "Échate de lado, con el codo bajo el hombro y los pies apilados (o uno delante del otro). Levanta la cadera del suelo.",
+    steps: [
+      "Sube la cadera hasta formar una línea recta de la cabeza a los pies.",
+      "Mantén el abdomen firme y el hombro lejos de la oreja.",
+      "Cambia de lado a la mitad del tiempo. Si cuesta, apoya la rodilla de abajo.",
+    ],
+    breath: "Respira con calma, sin aguantar el aire.",
+    mistakes: [
+      "Dejar caer la cadera hacia el suelo.",
+      "Girar el pecho hacia delante o hacia atrás.",
+      "Encoger el hombro hacia la oreja.",
+    ],
+  },
+  {
+    id: "bird-dog",
+    title: "Bird dog (cuadrupedia con brazo y pierna)",
+    equipment: "Solo peso corporal, en el suelo",
+    muscles: "Core, espalda baja y glúteos",
+    reps: "Mantén 15 a 30 s por lado, o el tiempo del temporizador",
+    start:
+      "A cuatro patas, manos bajo los hombros y rodillas bajo las caderas. Espalda recta, mirada al suelo.",
+    steps: [
+      "Estira a la vez un brazo hacia delante y la pierna contraria hacia atrás, hasta quedar en línea con la espalda.",
+      "Mantén la posición sin girar la cadera.",
+      "Vuelve despacio y cambia de lado a la mitad del tiempo.",
+    ],
+    breath: "Respira con calma, sin aguantar el aire.",
+    mistakes: [
+      "Arquear la lumbar o girar la cadera.",
+      "Levantar la pierna más alto que la espalda.",
+      "Moverte con impulso.",
+    ],
+  },
+];
+
+/** Alternativas equivalentes por ejercicio del plan (2 a 4). */
+const ALTERNATIVES: Partial<Record<ExerciseId, ExerciseId[]>> = {
+  "press-banca": ["press-suelo", "flexiones-inclinadas", "press-inclinado"],
+  "press-inclinado": ["press-banca", "press-suelo", "flexiones-inclinadas"],
+  "aperturas": ["aperturas-suelo", "aperturas-inclinadas"],
+  "remo": ["remo-dos-manos", "remo-pecho-apoyado"],
+  "fondos": ["extension-triceps", "patada-triceps"],
+  "sentadilla": ["goblet", "zancada-estatica", "sentadilla-bulgara", "step-up"],
+  "step-up": ["zancada-estatica", "sentadilla-bulgara", "zancada-atras"],
+  "hip-thrust": ["puente-gluteos", "puente-una-pierna"],
+  "curl": ["curl-martillo", "curl-concentrado"],
+  "press-militar": ["press-arnold", "elevaciones-laterales"],
+  "plancha": ["plancha-suelo", "plancha-lateral", "bird-dog"],
+};
+
+const EXERCISES: BenchExercise[] = [...BASE_EXERCISES, ...EXTRA_EXERCISES];
 
 const ROUTINES: {
   id: RoutineId;
@@ -622,7 +1091,7 @@ type SceneMeta = {
   reps: number;
   repLabel: string;
   group: string;
-  gear: "MANCUERNAS" | "BANCO";
+  gear: "MANCUERNAS" | "BANCO" | "SUELO" | "PESO CORPORAL";
   view: string;
 };
 
@@ -638,11 +1107,33 @@ const SCENES: Record<ExerciseId, SceneMeta> = {
   "curl": { series: 2, reps: 12, repLabel: "REPS", group: "BRAZOS", gear: "MANCUERNAS", view: "front" },
   "press-militar": { series: 2, reps: 10, repLabel: "REPS", group: "HOMBROS", gear: "MANCUERNAS", view: "q3" },
   "plancha": { series: 2, reps: 40, repLabel: "SEG", group: "CORE", gear: "BANCO", view: "plank" },
+  "press-suelo": { series: 2, reps: 10, repLabel: "REPS", group: "PECHO", gear: "MANCUERNAS", view: "lying" },
+  "flexiones-inclinadas": { series: 2, reps: 8, repLabel: "REPS", group: "PECHO", gear: "BANCO", view: "plank" },
+  "aperturas-suelo": { series: 2, reps: 10, repLabel: "REPS", group: "PECHO", gear: "MANCUERNAS", view: "lying" },
+  "aperturas-inclinadas": { series: 2, reps: 10, repLabel: "REPS", group: "PECHO", gear: "MANCUERNAS", view: "lying-incline" },
+  "remo-dos-manos": { series: 2, reps: 10, repLabel: "REPS", group: "ESPALDA", gear: "MANCUERNAS", view: "row" },
+  "remo-pecho-apoyado": { series: 2, reps: 10, repLabel: "REPS", group: "ESPALDA", gear: "MANCUERNAS", view: "row" },
+  "extension-triceps": { series: 2, reps: 10, repLabel: "REPS", group: "TRÍCEPS", gear: "MANCUERNAS", view: "front" },
+  "patada-triceps": { series: 2, reps: 10, repLabel: "REPS", group: "TRÍCEPS", gear: "MANCUERNAS", view: "row" },
+  "goblet": { series: 2, reps: 10, repLabel: "REPS", group: "PIERNAS", gear: "MANCUERNAS", view: "front" },
+  "zancada-estatica": { series: 2, reps: 8, repLabel: "REPS", group: "PIERNAS", gear: "PESO CORPORAL", view: "q3" },
+  "sentadilla-bulgara": { series: 2, reps: 8, repLabel: "REPS", group: "PIERNAS", gear: "BANCO", view: "q3" },
+  "zancada-atras": { series: 2, reps: 8, repLabel: "REPS", group: "PIERNAS", gear: "PESO CORPORAL", view: "q3" },
+  "puente-gluteos": { series: 2, reps: 12, repLabel: "REPS", group: "GLÚTEOS", gear: "SUELO", view: "hip-thrust" },
+  "puente-una-pierna": { series: 2, reps: 8, repLabel: "REPS", group: "GLÚTEOS", gear: "SUELO", view: "hip-thrust" },
+  "curl-martillo": { series: 2, reps: 12, repLabel: "REPS", group: "BRAZOS", gear: "MANCUERNAS", view: "front" },
+  "curl-concentrado": { series: 2, reps: 10, repLabel: "REPS", group: "BRAZOS", gear: "MANCUERNAS", view: "front" },
+  "press-arnold": { series: 2, reps: 10, repLabel: "REPS", group: "HOMBROS", gear: "MANCUERNAS", view: "q3" },
+  "elevaciones-laterales": { series: 2, reps: 10, repLabel: "REPS", group: "HOMBROS", gear: "MANCUERNAS", view: "front" },
+  "plancha-suelo": { series: 2, reps: 40, repLabel: "SEG", group: "CORE", gear: "PESO CORPORAL", view: "plank" },
+  "plancha-lateral": { series: 2, reps: 30, repLabel: "SEG", group: "CORE", gear: "PESO CORPORAL", view: "plank" },
+  "bird-dog": { series: 2, reps: 30, repLabel: "SEG", group: "CORE", gear: "PESO CORPORAL", view: "plank" },
 };
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-const CLIPS: Record<ExerciseId, string> = {
+/** Clips webp: solo los 11 ejercicios del plan original. Las alternativas nuevas usan una cartela (ver ExerciseAnimation). */
+const CLIPS: Partial<Record<ExerciseId, string>> = {
   "press-banca": "asset:press-banca.webp",
   "press-inclinado": "asset:press-inclinado.webp",
   "remo": "asset:remo-una-mano.webp",
@@ -684,6 +1175,38 @@ function Hud({ meta }: { meta: SceneMeta }) {
   );
 }
 
+/** Cartela estática para los ejercicios sin clip propio: grupo, material y músculos, sin inventar movimiento. */
+function PlaceCard({ id }: { id: ExerciseId }) {
+  const item = exerciseById(id);
+  return (
+    <div className="placecard" role="img" aria-label={`${item.title}. Sin animación todavía. ${item.muscles}.`}>
+      <svg viewBox="0 0 120 60" aria-hidden className="placecard__ico">
+        <rect x="6" y="26" width="10" height="8" rx="2" fill="currentColor" />
+        <rect x="16" y="20" width="8" height="20" rx="2" fill="currentColor" />
+        <rect x="24" y="28" width="72" height="4" rx="2" fill="currentColor" />
+        <rect x="96" y="20" width="8" height="20" rx="2" fill="currentColor" />
+        <rect x="104" y="26" width="10" height="8" rx="2" fill="currentColor" />
+      </svg>
+      <div className="placecard__t">{item.title}</div>
+      <div className="placecard__m">{item.muscles}</div>
+      <div className="placecard__n">Sin animación por ahora. Mira los pasos en «Ejercicios».</div>
+    </div>
+  );
+}
+
+/** Imagen fija del primer ejercicio (resumen de «Hoy»): clip si existe, o cartela. */
+function ExerciseStill({ id, ratio }: { id: ExerciseId; ratio: string }) {
+  const clip = CLIPS[id];
+  const item = exerciseById(id);
+  if (clip) return <Image src={clip} alt={`Ejercicio: ${item.title}`} ratio={ratio} fit="cover" />;
+  return (
+    <div className="placecard placecard--mini" style={{ aspectRatio: ratio.replace("/", " / ") }} role="img" aria-label={`Ejercicio: ${item.title}`}>
+      <div className="placecard__t">{SCENES[id].group}</div>
+      <div className="placecard__m">{item.title}</div>
+    </div>
+  );
+}
+
 function ExerciseAnimation({
   id,
   playing,
@@ -697,6 +1220,7 @@ function ExerciseAnimation({
 }) {
   const item = exerciseById(id);
   const meta: SceneMeta = { ...SCENES[id], ...(hud ?? {}) };
+  const clip = CLIPS[id];
   return (
     <div
       data-playing={playing ? "1" : "0"}
@@ -710,7 +1234,11 @@ function ExerciseAnimation({
         overflow: "hidden",
       }}
     >
-      <Image src={CLIPS[id]} alt={`Animación: ${item.title}`} ratio="360/636" fit="cover" />
+      {clip ? (
+        <Image src={clip} alt={`Animación: ${item.title}`} ratio="360/636" fit="cover" />
+      ) : (
+        <PlaceCard id={id} />
+      )}
       <Hud meta={meta} />
     </div>
   );
@@ -971,7 +1499,7 @@ function IntroBanner({ streak }: { streak: number }) {
 }
 
 function CountdownTimer({
-  steps,
+  steps: stepsIn,
   doneLabel,
   startLabel,
   size,
@@ -986,8 +1514,12 @@ function CountdownTimer({
   onFinished?: () => void;
 }) {
   const theme = useGrokTheme();
+  // Pasos «vivos». Si el padre cambia un ejercicio con el temporizador en marcha, se mezclan (ver más abajo).
+  const [steps, setSteps] = useState(stepsIn);
+  const stepsRef = useRef(steps);
+  stepsRef.current = steps;
   const [index, setIndex] = useState(0);
-  const [left, setLeft] = useState(steps[0].seconds);
+  const [left, setLeft] = useState(stepsIn[0].seconds);
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(false);
   const [remainRatio, setRemainRatio] = useState(1);
@@ -998,15 +1530,45 @@ function CountdownTimer({
   const step = steps[index] ?? steps[0];
   const atStart = index === 0 && left === steps[0].seconds && !running && !done;
 
+  const snap = useRef({ running, done, left });
+  snap.current = { running, done, left };
+  const firstRun = useRef(true);
+
+  // El padre pasa pasos nuevos (p. ej. al cambiar un ejercicio):
+  //  · sin empezar → se reconstruye todo;
+  //  · en marcha (misma estructura) → se aplican a los bloques pendientes, sin tocar el cronómetro ni el
+  //    paso actual. Solo si el paso actual aún no ha empezado a contar se actualiza también.
   useEffect(() => {
-    indexRef.current = 0;
-    endAtRef.current = null;
-    setIndex(0);
-    setLeft(steps[0].seconds);
-    setRemainRatio(1);
-    setRunning(false);
-    setDone(false);
-  }, [steps]);
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    const cur = stepsRef.current;
+    const idx = indexRef.current;
+    const { running: isRunning, done: isDone, left: secondsLeft } = snap.current;
+    const counting = isRunning || secondsLeft < (cur[idx]?.seconds ?? 0);
+    const started = isDone || idx > 0 || counting;
+    const compatible = cur.length === stepsIn.length && cur.every((item, i) => item.kind === stepsIn[i].kind);
+    if (!started || !compatible) {
+      indexRef.current = 0;
+      endAtRef.current = null;
+      setSteps(stepsIn);
+      setIndex(0);
+      setLeft(stepsIn[0].seconds);
+      setRemainRatio(1);
+      setRunning(false);
+      setDone(false);
+      return;
+    }
+    const merged = stepsIn.map((next, i) => {
+      if (i < idx || isDone) return cur[i];
+      if (i > idx) return next;
+      if (!counting) return next;
+      return next.kind === "work" ? cur[i] : { ...next, seconds: cur[i].seconds };
+    });
+    setSteps(merged);
+    if (!isDone && !counting && merged[idx].seconds !== cur[idx].seconds) setLeft(merged[idx].seconds);
+  }, [stepsIn]);
 
   useEffect(() => {
     if (!running || done) return;
@@ -1174,7 +1736,23 @@ type Phase = {
 
 const PLAN_START_DEFAULT = "2026-11-23";
 const PLAN_WEEKS = 12;
-const UNILATERAL: ExerciseId[] = ["remo", "step-up"];
+/** Se hacen de un lado y luego del otro: el temporizador cuenta el doble y se indica «por lado». */
+const UNILATERAL: ExerciseId[] = [
+  "remo",
+  "step-up",
+  "patada-triceps",
+  "zancada-estatica",
+  "sentadilla-bulgara",
+  "zancada-atras",
+  "puente-una-pierna",
+  "curl-concentrado",
+  "plancha-lateral",
+  "bird-dog",
+];
+/** Se miden en segundos (isométricos), no en repeticiones. */
+const TIMED: ExerciseId[] = ["plancha", "plancha-suelo", "plancha-lateral", "bird-dog"];
+const isTimed = (id: ExerciseId) => TIMED.includes(id);
+const isUnilateral = (id: ExerciseId) => UNILATERAL.includes(id);
 const DAY_NAMES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
 const PHASES: Phase[] = [
@@ -1253,7 +1831,7 @@ const PHASES: Phase[] = [
     secPerRep: 3,
     rest: 30,
     tempo: "1 s arriba, 2 s abajo",
-    focus: "Una serie más. Al terminar, pasa a mancuernas de 5-6 kg y vuelve a la fase 2.",
+    focus: "Una serie más. Al terminar, pasa a mancuernas de 6-8 kg y vuelve a la fase 2.",
     walk: 45,
   },
 ];
@@ -1331,14 +1909,21 @@ function sessionIds(kind: PlanKind, week: number): ExerciseId[] {
 }
 
 function planHud(id: ExerciseId, phase: Phase) {
-  return id === "plancha"
+  return isTimed(id)
     ? { series: phase.series, reps: phase.plankSec, repLabel: "SEG" }
     : { series: phase.series, reps: phase.reps, repLabel: "REPS" };
 }
 
 function planWorkSeconds(id: ExerciseId, phase: Phase): number {
-  if (id === "plancha") return phase.plankSec;
-  return phase.reps * phase.secPerRep * (UNILATERAL.includes(id) ? 2 : 1);
+  const sides = isUnilateral(id) ? 2 : 1;
+  if (isTimed(id)) return phase.plankSec * sides;
+  return phase.reps * phase.secPerRep * sides;
+}
+
+/** «10 reps por lado», «30 s» … */
+function planAmount(id: ExerciseId, phase: Phase): string {
+  const side = isUnilateral(id) ? " por lado" : "";
+  return isTimed(id) ? `${phase.plankSec} s${side}` : `${phase.reps} reps${side}`;
 }
 
 function buildPlanSteps(ids: ExerciseId[], phase: Phase): TimerStep[] {
@@ -1368,10 +1953,7 @@ function buildPlanSteps(ids: ExerciseId[], phase: Phase): TimerStep[] {
       const ex = list[i];
       const isLast = round === phase.series && i === list.length - 1;
       const nextEx = i === list.length - 1 ? list[0] : list[i + 1];
-      const amount =
-        ex.id === "plancha"
-          ? `${phase.plankSec} s`
-          : `${phase.reps} reps${UNILATERAL.includes(ex.id) ? " por lado" : ""}`;
+      const amount = planAmount(ex.id, phase);
       steps.push({
         kind: "work",
         title: ex.title,
@@ -1412,6 +1994,286 @@ function stepsMinutes(steps: TimerStep[]): number {
   return Math.round(steps.reduce((sum, item) => sum + item.seconds, 0) / 60);
 }
 
+/* ------------------------------------------------------------------ */
+/* Sustituir un ejercicio («Cambiar»)                                   */
+/* ------------------------------------------------------------------ */
+// Claves del almacén (dentro de data, esquema 1 sin cambios):
+//  · "sustituciones-dia":  { [ámbito]: { [ejercicio del plan]: alternativa } }. El ámbito es la fecha de la
+//    sesión del plan (aaaa-mm-dd) o «fecha#libre» para la rutina libre. Un valor igual al propio ejercicio
+//    significa «hoy, el del plan» aunque haya un cambio permanente.
+//  · "sustituciones-plan": { [ejercicio del plan]: alternativa }. Vale para todos los días.
+type DaySubs = Record<string, Record<string, string>>;
+type PlanSubs = Record<string, string>;
+const EMPTY_DAY_SUBS: DaySubs = {};
+const EMPTY_PLAN_SUBS: PlanSubs = {};
+
+type Slot = {
+  /** Ejercicio del plan original. */
+  base: ExerciseId;
+  /** Ejercicio que se hace de verdad. */
+  id: ExerciseId;
+  from: "dia" | "plan" | null;
+  /** Cambio permanente vigente para este hueco (aunque hoy se haya vuelto al original). */
+  habitual?: ExerciseId;
+};
+
+const isAlt = (base: ExerciseId, alt: unknown): alt is ExerciseId =>
+  typeof alt === "string" && !!ALTERNATIVES[base]?.includes(alt as ExerciseId);
+
+/** Aplica sustituciones del día y del plan (el día gana). Nunca deja dos huecos con el mismo ejercicio. */
+function resolveSlots(bases: ExerciseId[], day: Record<string, string> | undefined, plan: PlanSubs): Slot[] {
+  const slots: Slot[] = bases.map((base) => {
+    const p = plan[base];
+    const habitual = isAlt(base, p) ? p : undefined;
+    const d = day?.[base];
+    if (d === base) return { base, id: base, from: "dia", habitual };
+    if (isAlt(base, d)) return { base, id: d, from: "dia", habitual };
+    if (habitual) return { base, id: habitual, from: "plan", habitual };
+    return { base, id: base, from: null };
+  });
+  for (let guard = 0; guard < slots.length; guard += 1) {
+    const dup = slots.findIndex(
+      (slot, i) => slot.id !== slot.base && slots.some((other, j) => j !== i && other.id === slot.id),
+    );
+    if (dup < 0) break;
+    slots[dup] = { ...slots[dup], id: slots[dup].base, from: null };
+  }
+  return slots;
+}
+
+function slotNote(slot: Slot): string | null {
+  if (slot.id !== slot.base) {
+    return `${slot.from === "dia" ? "Solo hoy" : "Siempre"} · en lugar de ${exerciseById(slot.base).title}`;
+  }
+  if (slot.from === "dia" && slot.habitual) {
+    return `Hoy, el del plan · lo habitual es ${exerciseById(slot.habitual).title}`;
+  }
+  return null;
+}
+
+const knownExercise = (id: string): BenchExercise | undefined => EXERCISES.find((item) => item.id === id);
+
+/** «Zancada estática (en lugar de Step-up al banco)». Tolera ids desconocidos de copias futuras. */
+function doneLine(item: DoneExercise): string {
+  const title = knownExercise(item.id)?.title ?? item.id;
+  const base = item.base ? (knownExercise(item.base)?.title ?? item.base) : null;
+  return base ? `${title} (en lugar de ${base})` : title;
+}
+
+function strengthSummary(log: DayLog): string {
+  const n = log.exercises?.length ?? 0;
+  const swapped = log.exercises?.filter((item) => item.base).length ?? 0;
+  if (!n) return "Sí";
+  return swapped ? `Sí · ${n} ejercicios, ${swapped} cambiado${swapped === 1 ? "" : "s"}` : `Sí · ${n} ejercicios`;
+}
+
+function doneList(slots: Slot[]): DoneExercise[] {
+  return slots.map((slot) => (slot.id !== slot.base ? { id: slot.id, base: slot.base } : { id: slot.id }));
+}
+
+function useSwaps(scope: string, bases: ExerciseId[]) {
+  const [dayMap, setDayMap] = usePersistentCanvasState<DaySubs>("sustituciones-dia", EMPTY_DAY_SUBS);
+  const [planMap, setPlanMap] = usePersistentCanvasState<PlanSubs>("sustituciones-plan", EMPTY_PLAN_SUBS);
+  const [sheet, setSheet] = useState<ExerciseId | null>(null);
+  const [ask, setAsk] = useState<ExerciseId | null>(null);
+  const slots = resolveSlots(bases, dayMap[scope], planMap);
+
+  function setDay(base: ExerciseId, alt: string | null) {
+    setDayMap((prev) => {
+      const cur = { ...(prev[scope] ?? {}) };
+      if (alt == null) delete cur[base];
+      else cur[base] = alt;
+      const next = { ...prev };
+      if (Object.keys(cur).length) next[scope] = cur;
+      else delete next[scope];
+      return next;
+    });
+  }
+  function setPlan(base: ExerciseId, alt: string | null) {
+    setPlanMap((prev) => {
+      const next = { ...prev };
+      if (alt == null) delete next[base];
+      else next[base] = alt;
+      return next;
+    });
+  }
+
+  return {
+    slots,
+    sheet,
+    ask,
+    openSheet: (base: ExerciseId) => setSheet(base),
+    closeSheet: () => setSheet(null),
+    closeAsk: () => setAsk(null),
+    /** «Usar hoy» / «Usar siempre». */
+    choose(base: ExerciseId, alt: ExerciseId, how: "hoy" | "siempre") {
+      if (how === "hoy") setDay(base, alt);
+      else {
+        setPlan(base, alt);
+        setDay(base, null); // el cambio permanente se ve ya; si no, el del día lo taparía
+      }
+      setSheet(null);
+      toast(how === "hoy" ? `Hoy: ${exerciseById(alt).title}.` : `Desde ahora: ${exerciseById(alt).title}.`);
+    },
+    /** «Deshacer». Si el cambio es permanente, pregunta antes. */
+    undo(base: ExerciseId) {
+      const slot = slots.find((item) => item.base === base);
+      if (!slot || slot.id === base) return;
+      setSheet(null);
+      if (slot.from === "plan") {
+        setAsk(base);
+        return;
+      }
+      setDay(base, null);
+      toast(`Vuelve ${exerciseById(slot.habitual && slot.habitual !== slot.id ? slot.habitual : base).title}.`);
+    },
+    undoToday(base: ExerciseId) {
+      setDay(base, base);
+      setAsk(null);
+      toast(`Hoy vuelve ${exerciseById(base).title}.`);
+    },
+    undoAlways(base: ExerciseId) {
+      setPlan(base, null);
+      setDay(base, null);
+      setAsk(null);
+      toast(`Quitado del plan. Vuelve ${exerciseById(base).title}.`);
+    },
+  };
+}
+
+type Swaps = ReturnType<typeof useSwaps>;
+
+function SwapActions({ slot, sw }: { slot: Slot; sw: Swaps }) {
+  const title = exerciseById(slot.id).title;
+  return (
+    <div className="swap-actions">
+      <button type="button" className="k-btn k-btn--soft" aria-label={`Cambiar ${title}`} onClick={() => sw.openSheet(slot.base)}>
+        Cambiar
+      </button>
+      {slot.id !== slot.base ? (
+        <button type="button" className="k-btn k-btn--soft" aria-label={`Deshacer el cambio de ${title}`} onClick={() => sw.undo(slot.base)}>
+          Deshacer
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function SwapNote({ slot }: { slot: Slot }) {
+  const note = slotNote(slot);
+  return note ? <div className="swap-note">{note}</div> : null;
+}
+
+/** Hoja con las alternativas + pregunta al deshacer un cambio permanente. */
+function SwapDialogs({ sw }: { sw: Swaps }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const open = sw.sheet != null;
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      if (typeof d.showModal === "function") d.showModal();
+      else d.setAttribute("open", "");
+    } else if (!open && d.open) d.close();
+  }, [open]);
+
+  const base = sw.sheet;
+  const slot = base ? sw.slots.find((item) => item.base === base) : undefined;
+  const taken = new Set(sw.slots.filter((item) => item.base !== base).map((item) => item.id));
+  const options = base
+    ? (ALTERNATIVES[base] ?? []).filter((id) => !taken.has(id) && id !== slot?.id).slice(0, 4)
+    : [];
+  const askBase = sw.ask;
+
+  return (
+    <>
+      <dialog
+        ref={ref}
+        className="k-sheet"
+        aria-labelledby="swap-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          sw.closeSheet();
+        }}
+        onClick={(e) => {
+          if (e.target === ref.current) sw.closeSheet();
+        }}
+      >
+        {slot && base ? (
+          <>
+            <div className="k-sheet__head">
+              <div className="k-sheet__titles">
+                <h2 id="swap-title">Cambiar ejercicio</h2>
+                <p>{`Ahora: ${exerciseById(slot.id).title}`}</p>
+              </div>
+              <button type="button" className="k-btn k-sheet__close" onClick={sw.closeSheet}>
+                Cerrar
+              </button>
+            </div>
+            <div className="k-sheet__body">
+              <p className="k-sheet__hint">
+                Mismo músculo y mismo tipo de movimiento, con tus mancuernas de 5 kg, el banco o tu peso. «Usar hoy» solo vale para esta sesión.
+              </p>
+              {slot.id !== base ? (
+                <div className="swap-card swap-card--plan">
+                  <div className="swap-card__t">{exerciseById(base).title}</div>
+                  <div className="swap-card__eq">Es el ejercicio del plan.</div>
+                  <div className="swap-card__acts">
+                    <button type="button" className="k-btn" onClick={() => sw.undo(base)}>
+                      Volver al ejercicio del plan
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              {options.length === 0 ? <p className="k-sheet__hint">No hay más alternativas libres en esta sesión.</p> : null}
+              <ul className="swap-list">
+                {options.map((id) => {
+                  const item = exerciseById(id);
+                  return (
+                    <li key={id} className="swap-card">
+                      <div className="swap-card__t">
+                        {item.title}
+                        {isUnilateral(id) ? <span className="swap-card__tag">por lado</span> : null}
+                        {isTimed(id) ? <span className="swap-card__tag">en segundos</span> : null}
+                      </div>
+                      <div className="swap-card__eq">{item.equipment}</div>
+                      <p className="swap-card__how">{item.steps.slice(0, 2).join(" ")}</p>
+                      <div className="swap-card__acts">
+                        <button type="button" className="k-btn k-btn--primary" aria-label={`Usar hoy: ${item.title}`} onClick={() => sw.choose(base, id, "hoy")}>
+                          Usar hoy
+                        </button>
+                        <button type="button" className="k-btn" aria-label={`Usar siempre: ${item.title}`} onClick={() => sw.choose(base, id, "siempre")}>
+                          Usar siempre
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </>
+        ) : null}
+      </dialog>
+      <ConfirmDialog
+        open={askBase != null}
+        title="¿Deshacer el cambio?"
+        body={
+          <p>
+            {askBase
+              ? `Usas «${exerciseById(sw.slots.find((item) => item.base === askBase)?.id ?? askBase).title}» en lugar de «${exerciseById(askBase).title}». Puedes volver al del plan solo hoy, o quitarlo también del plan.`
+              : ""}
+          </p>
+        }
+        confirmLabel="Quitar del plan"
+        secondaryLabel="Solo hoy"
+        onSecondary={() => askBase && sw.undoToday(askBase)}
+        onConfirm={() => askBase && sw.undoAlways(askBase)}
+        onCancel={sw.closeAsk}
+      />
+    </>
+  );
+}
+
 function PlanPanel({
   visible,
   logs,
@@ -1437,7 +2299,8 @@ function PlanPanel({
   const dayIdx = dayPick ?? (todayIdx >= 0 && todayIdx < 7 ? todayIdx : 0);
   const day = WEEK_PLAN[dayIdx];
   const dayDate = addDays(weekMonday, dayIdx);
-  const ids = sessionIds(day.kind, week);
+  const sw = useSwaps(dayDate, sessionIds(day.kind, week));
+  const ids = sw.slots.map((slot) => slot.id);
   const idsKey = ids.join(",");
   const [mode, setMode] = useState<"full" | "express">("full");
   const fullSteps = useMemo(
@@ -1471,7 +2334,8 @@ function PlanPanel({
   }
 
   function markStrength() {
-    setLogs((prev) => upsertLog(prev, { date: dayDate, strength: true }));
+    const exercises = doneList(sw.slots);
+    setLogs((prev) => upsertLog(prev, { date: dayDate, strength: true, exercises }));
   }
 
   function markWalk() {
@@ -1540,7 +2404,7 @@ function PlanPanel({
         </div>
         {week > PLAN_WEEKS ? (
           <Callout tone="info" lead="Plan completado">
-            Sube a 5-6 kg y repite desde la fase 2.
+            Sube a 6-8 kg y repite desde la fase 2.
           </Callout>
         ) : null}
         <Select
@@ -1608,7 +2472,7 @@ function PlanPanel({
           ])}
           align={["start", "start", "end", "end", "end"]}
         />
-        <Hint>Sube a 5-6 kg cuando hagas 15 reps limpias y te sobren 2-3.</Hint>
+        <Hint>Sube a 6-8 kg cuando hagas 15 reps limpias y te sobren 2-3.</Hint>
       </Panel>
 <Panel o={4} heading="Entrenar seguro" id="seguridad-plan" collapsible>
         <Steps
@@ -1666,8 +2530,10 @@ function PlanPanel({
               <Text>12 semanas pensadas para tus 51 años y 93 kg: 3 días de fuerza no seguidos de unos 20-25 minutos, para que cada músculo trabaje 2 veces por semana con 48 horas de descanso.</Text>
             </More>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              {ids.map((id, index) => (
-                <div key={id} style={{ fontFamily: theme.font.family }}>
+              {sw.slots.map((slot, index) => {
+                const id = slot.id;
+                return (
+                <div key={slot.base} style={{ fontFamily: theme.font.family }}>
                   <ExerciseAnimation
                     id={id}
                     playing={visible}
@@ -1687,14 +2553,16 @@ function PlanPanel({
                   </div>
                   <div style={{ ...theme.font.caption, color: theme.text.tertiary, textAlign: "center" }}>
                     {mode === "full"
-                      ? id === "plancha"
-                        ? `${phase.series} × ${phase.plankSec} s`
-                        : `${phase.series} × ${phase.reps}${UNILATERAL.includes(id) ? " por lado" : ""}`
+                      ? `${phase.series} × ${planAmount(id, phase).replace(" reps", "")}`
                       : "2 × 40 s"}
                   </div>
+                  <SwapNote slot={slot} />
+                  <SwapActions slot={slot} sw={sw} />
                 </div>
-              ))}
+                );
+              })}
             </div>
+            <SwapDialogs sw={sw} />
             <CountdownTimer
               key={`${dayDate}-${mode}-${phase.n}`}
               steps={steps}
@@ -3692,12 +4560,14 @@ function RutinaPanel({
   part,
 }: {
   visible: boolean;
-  onStrengthFinished: () => void;
+  onStrengthFinished: (exercises: DoneExercise[]) => void;
   part: "main" | "extra";
 }) {
   const [routineId, setRoutineId] = useState<RoutineId>("a");
   const routine = ROUTINES.find((item) => item.id === routineId) ?? ROUTINES[0];
-  const steps = useMemo(() => buildRoutineSteps(routine.exerciseIds), [routine.exerciseIds]);
+  const sw = useSwaps(`${todayISO()}#libre`, routine.exerciseIds);
+  const idsKey = sw.slots.map((slot) => slot.id).join(",");
+  const steps = useMemo(() => buildRoutineSteps(idsKey.split(",") as ExerciseId[]), [idsKey]);
   if (part === "extra") {
     return (
       <>
@@ -3709,7 +4579,7 @@ function RutinaPanel({
         </Panel>
         <Panel heading="Progresión" id="progresion" collapsible>
           <Text>
-            Cuando las 2 vueltas te resulten fáciles, haz 3 o pasa a mancuernas de 5 kg. Antes
+            Cuando las 2 vueltas te resulten fáciles, haz 3 o pasa a mancuernas de 6-8 kg. Antes
             de subir la intensidad, consúltalo con tu médico.
           </Text>
         </Panel>
@@ -3726,19 +4596,29 @@ function RutinaPanel({
           onChange={setRoutineId}
         />
         <Text>{routine.subtitle}</Text>
-        <Steps
-          steps={routine.exerciseIds.map((id, index) => ({
-            title: exerciseById(id).title,
-            detail: exerciseById(id).equipment,
-          }))}
-        />
+        <ol className="k-steps swap-steps">
+          {sw.slots.map((slot, index) => (
+            <li key={slot.base}>
+              <span className="k-steps__n" aria-hidden="true">
+                {index + 1}
+              </span>
+              <span className="k-steps__body">
+                <span className="k-steps__title">{exerciseById(slot.id).title}</span>
+                <span className="k-steps__detail">{exerciseById(slot.id).equipment}</span>
+                <SwapNote slot={slot} />
+                <SwapActions slot={slot} sw={sw} />
+              </span>
+            </li>
+          ))}
+        </ol>
+        <SwapDialogs sw={sw} />
         <CountdownTimer
           steps={steps}
           doneLabel="Rutina terminada"
           startLabel="Iniciar"
           size={180}
           visible={visible}
-          onFinished={onStrengthFinished}
+          onFinished={() => onStrengthFinished(doneList(sw.slots))}
         />
       </Panel>
     </>
@@ -3875,6 +4755,8 @@ function RegistroPanel({
         strength,
         glucoseBefore: glucoseBefore.trim(),
         glucoseAfter: glucoseAfter.trim(),
+        // Si se quita «Fuerza hecha», el detalle de ejercicios deja de tener sentido.
+        ...(strength ? {} : { exercises: undefined }),
         walkKm: kmN,
         kcalActive: kaN,
         kcalTotal: ktN,
@@ -3940,13 +4822,36 @@ function RegistroPanel({
             rows={recent.map((log) => [
               formatDayYear(log.date),
               log.walkMin > 0 ? `${log.walkMin} min${walkSummary(log) ? ` · ${walkSummary(log)}` : ""}` : "—",
-              log.strength ? { text: "Sí", tone: "success" as const } : "No",
+              log.strength ? { text: strengthSummary(log), tone: "success" as const } : "No",
               log.glucoseBefore || log.glucoseAfter
                 ? `${log.glucoseBefore || "—"} → ${log.glucoseAfter || "—"}`
                 : "—",
             ])}
           />
         )}
+        {recent.some((log) => log.strength) ? (
+          <>
+            <SubHead>Qué ejercicios hiciste</SubHead>
+            <ul className="done-list" aria-label="Ejercicios de fuerza por día">
+              {recent
+                .filter((log) => log.strength)
+                .map((log) => (
+                  <li key={log.date}>
+                    <div className="done-list__day">{formatDayYear(log.date)}</div>
+                    {log.exercises && log.exercises.length ? (
+                      <ul>
+                        {log.exercises.map((item, i) => (
+                          <li key={`${item.id}-${i}`}>{doneLine(item)}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="done-list__none">Fuerza hecha</div>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          </>
+        ) : null}
       </Panel>
         </>
       }
@@ -3963,6 +4868,9 @@ function RegistroPanel({
           <Input label="Kcal activas" value={kcalA} onChange={setKcalA} placeholder="318" type="number" />
         </div>
         <Toggle label="Fuerza hecha" value={strength} onChange={setStrength} />
+        {strength && logs.find((item) => item.date === date)?.exercises?.length ? (
+          <Text>{`Ejercicios: ${logs.find((item) => item.date === date)!.exercises!.map(doneLine).join(" · ")}.`}</Text>
+        ) : null}
         <More label="Más datos del reloj y glucosa">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8 }}>
           <Input label="Kcal totales" value={kcalT} onChange={setKcalT} placeholder="388" type="number" />
@@ -4454,7 +5362,9 @@ function HoyPanel({
   const phase = phaseForWeek(week);
   const dayIdx = weekdayIdx(today);
   const day = WEEK_PLAN[dayIdx];
-  const ids = sessionIds(day.kind, week);
+  const [subsDay] = usePersistentCanvasState<DaySubs>("sustituciones-dia", EMPTY_DAY_SUBS);
+  const [subsPlan] = usePersistentCanvasState<PlanSubs>("sustituciones-plan", EMPTY_PLAN_SUBS);
+  const ids = resolveSlots(sessionIds(day.kind, week), subsDay[today], subsPlan).map((slot) => slot.id);
   const isStrength = ids.length > 0;
   const kind = nutriKind(day.kind);
 
@@ -4628,7 +5538,7 @@ function HoyPanel({
           </div>
           {isStrength ? (
             <div style={{ flex: "0 0 112px", background: "#E5E5E5", borderRadius: "0 20px 20px 0", overflow: "hidden" }}>
-              <Image src={CLIPS[ids[0]]} alt={`Ejercicio: ${exerciseById(ids[0]).title}`} ratio="112/176" fit="cover" />
+              <ExerciseStill id={ids[0]} ratio="112/176" />
             </div>
           ) : (
             <div style={{ flex: "0 0 96px", display: "flex", alignItems: "center", justifyContent: "center", background: theme.fill.accentSubtle, borderRadius: "0 20px 20px 0" }}>
@@ -4746,8 +5656,8 @@ export default function App() {
     setGoneWeights((prev) => (prev.includes(date) ? prev : [...prev, date]));
   }
 
-  function markStrengthToday() {
-    setLogs((prev) => upsertLog(prev, { date: todayISO(), strength: true }));
+  function markStrengthToday(exercises: DoneExercise[]) {
+    setLogs((prev) => upsertLog(prev, { date: todayISO(), strength: true, exercises }));
   }
 
   function go(next: Area, sub?: string) {
