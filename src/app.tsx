@@ -1132,8 +1132,8 @@ const SCENES: Record<ExerciseId, SceneMeta> = {
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-/** Clips webp: solo los 11 ejercicios del plan original. Las alternativas nuevas usan una cartela (ver ExerciseAnimation). */
-const CLIPS: Partial<Record<ExerciseId, string>> = {
+/** Un clip webp animado por ejercicio (assets/). `tools/check-clips.mjs` falla si falta alguno. */
+const CLIPS: Record<ExerciseId, string> = {
   "press-banca": "asset:press-banca.webp",
   "press-inclinado": "asset:press-inclinado.webp",
   "remo": "asset:remo-una-mano.webp",
@@ -1145,7 +1145,31 @@ const CLIPS: Partial<Record<ExerciseId, string>> = {
   "curl": "asset:curl-sentado.webp",
   "press-militar": "asset:press-militar.webp",
   "plancha": "asset:plancha-inclinada.webp",
+  "press-suelo": "asset:press-suelo.webp",
+  "flexiones-inclinadas": "asset:flexiones-inclinadas.webp",
+  "aperturas-suelo": "asset:aperturas-suelo.webp",
+  "aperturas-inclinadas": "asset:aperturas-inclinadas.webp",
+  "remo-dos-manos": "asset:remo-dos-manos.webp",
+  "remo-pecho-apoyado": "asset:remo-pecho-apoyado.webp",
+  "extension-triceps": "asset:extension-triceps.webp",
+  "patada-triceps": "asset:patada-triceps.webp",
+  "goblet": "asset:goblet.webp",
+  "zancada-estatica": "asset:zancada-estatica.webp",
+  "sentadilla-bulgara": "asset:sentadilla-bulgara.webp",
+  "zancada-atras": "asset:zancada-atras.webp",
+  "puente-gluteos": "asset:puente-gluteos.webp",
+  "puente-una-pierna": "asset:puente-una-pierna.webp",
+  "curl-martillo": "asset:curl-martillo.webp",
+  "curl-concentrado": "asset:curl-concentrado.webp",
+  "press-arnold": "asset:press-arnold.webp",
+  "elevaciones-laterales": "asset:elevaciones-laterales.webp",
+  "plancha-suelo": "asset:plancha-suelo.webp",
+  "plancha-lateral": "asset:plancha-lateral.webp",
+  "bird-dog": "asset:bird-dog.webp",
 };
+
+/** Nombres de los clips (assets/), para el prefetch offline del service worker. */
+export const CLIP_FILES: string[] = Object.values(CLIPS).map((c) => c.slice("asset:".length));
 
 const HUD_FONT = "Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Narrow', 'Helvetica Neue', sans-serif";
 
@@ -1175,7 +1199,7 @@ function Hud({ meta }: { meta: SceneMeta }) {
   );
 }
 
-/** Cartela estática para los ejercicios sin clip propio: grupo, material y músculos, sin inventar movimiento. */
+/** Respaldo de emergencia (no se usa: todos los ejercicios tienen clip; lo vigila tools/check-clips.mjs y la prueba de navegador). */
 function PlaceCard({ id }: { id: ExerciseId }) {
   const item = exerciseById(id);
   return (
@@ -1194,11 +1218,12 @@ function PlaceCard({ id }: { id: ExerciseId }) {
   );
 }
 
-/** Imagen fija del primer ejercicio (resumen de «Hoy»): clip si existe, o cartela. */
+/** Imagen fija del primer ejercicio (resumen de «Hoy»). */
 function ExerciseStill({ id, ratio }: { id: ExerciseId; ratio: string }) {
   const clip = CLIPS[id];
   const item = exerciseById(id);
   if (clip) return <Image src={clip} alt={`Ejercicio: ${item.title}`} ratio={ratio} fit="cover" />;
+  /* istanbul ignore next: respaldo */
   return (
     <div className="placecard placecard--mini" style={{ aspectRatio: ratio.replace("/", " / ") }} role="img" aria-label={`Ejercicio: ${item.title}`}>
       <div className="placecard__t">{SCENES[id].group}</div>

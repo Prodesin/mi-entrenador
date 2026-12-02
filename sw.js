@@ -1,8 +1,11 @@
 /* Service worker de «Mi entrenador».
  * - App shell: precache + cache-first. Para publicar una versión nueva, sube CACHE_VERSION.
- * - Animaciones (assets/*.webp, ≈9 MB): caché en tiempo de ejecución, se guardan al verlas por primera vez.
+ * - Animaciones (assets/*.webp, ≈18 MB): caché en tiempo de ejecución (MEDIA_CACHE). Se guardan al verlas
+ *   y, además, la app pide un prefetch en segundo plano (mensaje «prefetch-media») tras la primera pintura,
+ *   así quedan todas disponibles sin red tras abrir la app una vez. No van en el precache del shell para no
+ *   retrasar la instalación.
  *   Esa caché (MEDIA_CACHE) no depende de la versión, así no se vuelven a descargar en cada actualización. */
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const PREFIX = 'mi-entrenador-';
 const SHELL_CACHE = `${PREFIX}shell-${CACHE_VERSION}`;
 const MEDIA_CACHE = `${PREFIX}media`;
@@ -27,6 +30,37 @@ self.addEventListener('activate', (event) => {
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== SHELL_CACHE && k !== MEDIA_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+// Prefetch perezoso de animaciones: de una en una (con 2 en paralelo), saltando las ya guardadas.
+let prefetching = false;
+async function prefetchMedia(urls) {
+  if (prefetching) return;
+  prefetching = true;
+  try {
+    const cache = await caches.open(MEDIA_CACHE);
+    const queue = urls.filter((u) => {
+      try { const x = new URL(u); return x.origin === self.location.origin && /\/assets\/[^/]+\.webp$/.test(x.pathname); } catch (e) { return false; }
+    });
+    const worker = async () => {
+      while (queue.length) {
+        const u = queue.shift();
+        try {
+          if (await cache.match(u, { ignoreSearch: true })) continue;
+          const res = await fetch(u);
+          if (res.ok && res.status === 200) await cache.put(u, res);
+        } catch (e) { /* sin red: se reintenta en la próxima apertura */ }
+      }
+    };
+    await Promise.all([worker(), worker()]);
+  } finally {
+    prefetching = false;
+  }
+}
+
+self.addEventListener('message', (event) => {
+  const d = event.data;
+  if (d && d.type === 'prefetch-media' && Array.isArray(d.urls)) event.waitUntil(prefetchMedia(d.urls));
 });
 
 self.addEventListener('fetch', (event) => {
