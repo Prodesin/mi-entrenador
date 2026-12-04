@@ -46,9 +46,20 @@ for (const id of ids) {
   seen.set(file, id);
   const info = webpInfo(readFileSync(path));
   if (!info) { errors.push(`${id}: assets/${file} no es un WebP`); continue; }
-  if (!info.animated || info.frames < 2) errors.push(`${id}: assets/${file} no es un WebP animado (${info.frames} fotogramas)`);
+  if (!info.animated || info.frames !== 66) errors.push(`${id}: assets/${file} tiene ${info.frames} fotogramas (se esperaban 66, animado)`);
   if (info.w !== 360 || info.h !== 636) errors.push(`${id}: assets/${file} mide ${info.w}×${info.h}, se esperaba 360×636`);
 }
+// Frames y sin monigotes: 66 fotogramas; ningún clip antiguo referenciado ni presente en assets/.
+const OLD = "press-suelo flexiones-inclinadas aperturas-suelo aperturas-inclinadas remo-dos-manos remo-pecho-apoyado extension-triceps patada-triceps goblet zancada-estatica sentadilla-bulgara zancada-atras puente-gluteos puente-una-pierna curl-martillo curl-concentrado press-arnold elevaciones-laterales plancha-suelo plancha-lateral bird-dog".split(" ").map((s) => s + ".webp");
+for (const o of OLD) {
+  if (existsSync(join(root, "assets", o))) errors.push(`assets/${o}: clip antiguo (monigote) todavía presente`);
+  if ([...seen.keys()].includes(o)) errors.push(`CLIPS referencia el clip antiguo ${o}`);
+}
+// sw.js: MEDIA_FILES debe coincidir con CLIPS (se usa para purgar la caché de medios).
+const swSrc = readFileSync(join(root, "sw.js"), "utf8");
+const swList = swSrc.match(/const MEDIA_FILES = \[([\s\S]*?)\]/);
+const swFiles = swList ? [...swList[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort() : [];
+if (JSON.stringify(swFiles) !== JSON.stringify([...seen.keys()].sort())) errors.push("sw.js MEDIA_FILES no coincide con CLIPS de src/app.tsx");
 for (const id of clips.keys()) if (!ids.includes(id)) errors.push(`CLIPS tiene un id desconocido: ${id}`);
 
 if (errors.length) {
